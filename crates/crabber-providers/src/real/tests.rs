@@ -4,6 +4,56 @@ use super::errors::{
 };
 use super::*;
 use crate::ProviderErrorKind;
+
+#[cfg(feature = "openai")]
+#[tokio::test]
+async fn openai_client_request_id_uses_host_override_without_changing_turn_identity() {
+    let adapter = HttpAdapter::openai().with_api_key("fixture-key");
+    let mut request = request("openai");
+    assert_eq!(
+        adapter.headers(&request).await.unwrap()["x-client-request-id"],
+        "turn-1"
+    );
+    request.client_request_id = Some("host-call-123".into());
+    assert_eq!(
+        adapter.headers(&request).await.unwrap()["x-client-request-id"],
+        "host-call-123"
+    );
+    assert_eq!(request.identity.turn_id.0, "turn-1");
+}
+
+#[cfg(feature = "openai")]
+#[tokio::test]
+async fn openai_http_rejection_keeps_request_id_and_error_classification() {
+    use futures::StreamExt as _;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = accept_loopback_request(&listener).await;
+        let body = r#"{"error":{"message":"fixture rate limit","type":"rate_limit_error","code":"rate_limit_exceeded"}}"#;
+        let response = format!(
+            "HTTP/1.1 429 Too Many Requests\r\nx-request-id: req-rejected\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        write_loopback_response(&mut socket, response.as_bytes()).await;
+    });
+    let stream = HttpAdapter::openai()
+        .with_base_url(base)
+        .with_api_key("fixture-key")
+        .stream(request("openai"))
+        .await
+        .unwrap();
+    let events: Vec<_> = stream.collect().await;
+    assert!(
+        matches!(&events[0], StreamDelta::Accounting(value) if value.request_id.as_deref() == Some("req-rejected") && value.usage.is_none())
+    );
+    assert!(
+        matches!(&events[1], StreamDelta::Error(error) if error.kind == ProviderErrorKind::RateLimited && error.retryable)
+    );
+    assert_eq!(events.len(), 2);
+    timeout(LOOPBACK_TIMEOUT, server).await.unwrap().unwrap();
+}
+
 #[test]
 fn user_agent_product_validation_accepts_tokens_and_rejects_others() {
     for product in [

@@ -1,7 +1,7 @@
 #![allow(clippy::too_many_lines, clippy::items_after_statements)]
 use crate::{
     DeltaStream, ModelDescriptor, ModelRequest, ProviderAdapter, ProviderError, ProviderInfo,
-    Resolver, Selection, Streamer,
+    Resolver, Selection, StreamDelta, Streamer,
 };
 use async_trait::async_trait;
 use reqwest::{
@@ -520,7 +520,10 @@ impl HttpAdapter {
             insert(
                 &mut headers,
                 "x-client-request-id",
-                &request.identity.turn_id.0,
+                request
+                    .client_request_id
+                    .as_deref()
+                    .unwrap_or(&request.identity.turn_id.0),
             )?;
         }
         Ok(headers)
@@ -628,13 +631,27 @@ impl HttpAdapter {
             }
             if !response.status().is_success() {
                 http_rejected = true;
-                return Err(rejected_response(response, self.rejection_classifier(), false, &attempt_credentials).await);
+                let request_id = response.headers().get("x-request-id")
+                    .and_then(|value| value.to_str().ok()).map(str::to_owned);
+                let error = rejected_response(response, self.rejection_classifier(), false, &attempt_credentials).await;
+                if self.uses_openai_accounting() {
+                    span.record("error.kind", error.error_kind());
+                    return Ok(Box::pin(futures::stream::iter([
+                        StreamDelta::Accounting(crate::ResponseAccounting { request_id, ..Default::default() }),
+                        StreamDelta::Error(error),
+                    ])) as DeltaStream);
+                }
+                return Err(error);
             }
             Ok(self.response_stream(response))
         }
         .instrument(span.clone())
         .await;
         match &result {
+            Ok(_) if http_rejected => {
+                span.record("outcome", "rejected");
+                span.record("otel.status_code", "ERROR");
+            }
             Ok(_) => {
                 span.record("outcome", "response_started");
                 span.record("otel.status_code", "OK");
