@@ -528,6 +528,7 @@ impl HttpAdapter {
         }
         Ok(headers)
     }
+    #[cfg_attr(not(feature = "openai"), allow(clippy::unused_self))]
     fn uses_openai_accounting(&self) -> bool {
         #[cfg(feature = "openai")]
         if self.kind == AdapterKind::OpenAi {
