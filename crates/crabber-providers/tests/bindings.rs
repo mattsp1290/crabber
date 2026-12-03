@@ -69,6 +69,8 @@ impl Streamer for Captured {
 }
 fn request() -> ModelRequest {
     ModelRequest {
+        purpose: crabber_providers::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: Vec::new(),
         identity: RequestIdentity {
             session_id: SessionId::new(),

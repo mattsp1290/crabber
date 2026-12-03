@@ -245,6 +245,8 @@ async fn retained_lease(panic: bool) {
     .unwrap()
     .retain_service_lease(Arc::new(HeldLease(disposal.clone(), panic)));
     let request = crabber_providers::ModelRequest {
+        purpose: crabber_providers::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: vec![],
         identity: crabber_providers::RequestIdentity {
             session_id: crabber_core::SessionId::new(),

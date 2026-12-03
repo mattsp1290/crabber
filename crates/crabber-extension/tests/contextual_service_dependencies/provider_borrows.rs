@@ -144,6 +144,8 @@ async fn borrowed(
     let streamer = bound.streamer();
     let stream = streamer
         .stream(ModelRequest {
+            purpose: crabber_providers::RequestPurpose::AgentTurn,
+            client_request_id: None,
             context: vec![],
             identity: crabber_providers::RequestIdentity {
                 session_id: context.session_id().clone(),

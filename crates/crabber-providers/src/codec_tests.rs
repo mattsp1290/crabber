@@ -47,6 +47,8 @@ fn request(
     tool_choice: Option<&str>,
 ) -> ModelRequest {
     ModelRequest {
+        purpose: crate::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: vec![],
         identity: RequestIdentity {
             session_id: SessionId::new(),
@@ -166,6 +168,8 @@ fn codex_fixture_and_echo_golden() {
         created_at: crabber_core::SystemClock.now(),
     };
     let request = ModelRequest {
+        purpose: crate::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: Vec::new(),
         identity: RequestIdentity {
             session_id: SessionId::from("s"),
@@ -276,6 +280,8 @@ fn responses_body_reasoning_effort_per_value() {
     for codex in [false, true] {
         for effort in [None, Some(Low), Some(Medium), Some(High)] {
             let request = ModelRequest {
+                purpose: crate::RequestPurpose::AgentTurn,
+                client_request_id: None,
                 context: vec![],
                 identity: RequestIdentity {
                     session_id: "s".into(),

@@ -351,6 +351,8 @@ fn assert_single_protocol_error(items: &[StreamDelta], expected_message: &str) {
 
 fn request(provider: &str) -> ModelRequest {
     ModelRequest {
+        purpose: crabber_providers::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: Vec::new(),
         identity: RequestIdentity {
             session_id: SessionId::from("session"),

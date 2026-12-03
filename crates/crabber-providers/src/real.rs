@@ -516,7 +516,21 @@ impl HttpAdapter {
                 insert(&mut headers, "x-opencode-session", session)?;
             }
         }
+        if self.uses_openai_accounting() {
+            insert(
+                &mut headers,
+                "x-client-request-id",
+                &request.identity.turn_id.0,
+            )?;
+        }
         Ok(headers)
+    }
+    fn uses_openai_accounting(&self) -> bool {
+        #[cfg(feature = "openai")]
+        if self.kind == AdapterKind::OpenAi {
+            return true;
+        }
+        false
     }
     async fn post(
         &self,

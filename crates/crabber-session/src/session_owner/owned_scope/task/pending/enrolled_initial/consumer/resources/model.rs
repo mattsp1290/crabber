@@ -163,6 +163,7 @@ impl InitialResources {
                     | Delta::ToolCallDone { .. }
                     | Delta::ProviderState { .. }
                     | Delta::FinishReason(_)
+                    | Delta::Accounting(_)
                     | Delta::Usage(_),
                 ) => return Err(ModelFailure::Semantic),
             }

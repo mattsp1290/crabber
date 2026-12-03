@@ -281,6 +281,8 @@ impl Orchestrator {
             let chunk: String = raw[offset..end].iter().collect();
             let input = format!("Previous summary:\n{text}\nNew context:\n{chunk}");
             let request = ModelRequest {
+                purpose: crabber_providers::RequestPurpose::Compaction,
+                client_request_id: None,
                 context: snapshot.context.clone(),
                 identity: RequestIdentity {
                     session_id: session_id.clone(),

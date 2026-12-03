@@ -120,8 +120,29 @@ pub struct RequestIdentity {
     pub turn_id: TurnId,
 }
 
+/// Why the runtime issued a model call; hosts use this for cost attribution.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RequestPurpose {
+    #[default]
+    AgentTurn,
+    Compaction,
+}
+
+/// Provider accounting metadata, containing no prompt or completion content.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ResponseAccounting {
+    pub request_id: Option<String>,
+    pub response_id: Option<String>,
+    /// The complete provider usage object. Missing fields remain missing.
+    pub usage: Option<Value>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelRequest {
+    pub purpose: RequestPurpose,
+    /// Optional host-generated identity for the `OpenAI` `X-Client-Request-Id` header.
+    /// This does not change the runtime turn identity.
+    pub client_request_id: Option<String>,
     /// Explicit model-input data, separate from UI activity and system policy.
     pub context: Vec<crabber_core::InputContext>,
     pub identity: RequestIdentity,
@@ -172,6 +193,7 @@ impl ProviderError {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum StreamDelta {
+    Accounting(ResponseAccounting),
     TextDelta(String),
     ReasoningDelta(String),
     /// Explicit provider-boundary classification, scoped to one reasoning item.

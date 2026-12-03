@@ -277,6 +277,8 @@ async fn live_user_image_base64_streams_text() {
         content,
     };
     let request = ModelRequest {
+        purpose: crabber_providers::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: vec![],
         identity: RequestIdentity {
             session_id: session_id.clone(),

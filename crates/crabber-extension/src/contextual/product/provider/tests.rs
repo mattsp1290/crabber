@@ -237,6 +237,8 @@ fn selection() -> Selection {
 }
 fn request(context: &SessionContext) -> ModelRequest {
     ModelRequest {
+        purpose: crabber_providers::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: vec![],
         identity: crabber_providers::RequestIdentity {
             session_id: context.session_id().clone(),
