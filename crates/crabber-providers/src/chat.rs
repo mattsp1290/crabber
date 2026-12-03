@@ -284,6 +284,8 @@ mod tests {
 
     fn request() -> ModelRequest {
         ModelRequest {
+            purpose: crate::RequestPurpose::AgentTurn,
+            client_request_id: None,
             context: Vec::new(),
             identity: RequestIdentity {
                 session_id: SessionId::from("session"),

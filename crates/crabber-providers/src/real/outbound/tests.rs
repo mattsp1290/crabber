@@ -72,6 +72,8 @@ pub(super) fn request(content: ContentBlock, nested: bool) -> ModelRequest {
         content
     };
     ModelRequest {
+        purpose: crate::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: Vec::new(),
         identity: RequestIdentity {
             session_id: SessionId::new(),

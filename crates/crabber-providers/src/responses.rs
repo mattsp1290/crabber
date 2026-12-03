@@ -79,14 +79,20 @@ pub struct Codec {
     calls: HashMap<String, ToolCallId>,
     arguments_seen: HashSet<String>,
     codex: bool,
+    accounting: bool,
 }
 impl Codec {
     pub fn new(codex: bool) -> Self {
         Self {
+            accounting: false,
             calls: HashMap::new(),
             arguments_seen: HashSet::new(),
             codex,
         }
+    }
+    pub fn with_accounting(mut self, enabled: bool) -> Self {
+        self.accounting = enabled;
+        self
     }
     #[allow(clippy::too_many_lines)] // Event variants share the same in-flight call table.
     pub fn event(&mut self, event: &Event) -> Result<Vec<StreamDelta>, ProviderError> {
@@ -97,6 +103,25 @@ impl Codec {
             serde_json::from_str(&event.data).map_err(|_| invalid("invalid Responses event"))?;
         let kind = value["type"].as_str().unwrap_or(&event.name);
         let mut out = Vec::new();
+        if self.accounting
+            && let Some(response) = value.get("response")
+        {
+            let response_id = response
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let usage = response
+                .get("usage")
+                .filter(|usage| usage.is_object())
+                .cloned();
+            if response_id.is_some() || usage.is_some() {
+                out.push(StreamDelta::Accounting(crate::ResponseAccounting {
+                    request_id: None,
+                    response_id,
+                    usage,
+                }));
+            }
+        }
         match kind {
             "response.output_text.delta" => {
                 if let Some(s) = value["delta"].as_str() {
@@ -235,5 +260,50 @@ fn invalid(message: &str) -> ProviderError {
         kind: ProviderErrorKind::Invalid,
         message: message.into(),
         retryable: false,
+    }
+}
+
+#[cfg(test)]
+mod accounting_tests {
+    use super::*;
+
+    #[test]
+    fn accounting_preserves_complete_usage_on_failed_and_completed_streams() {
+        for kind in [
+            "response.completed",
+            "response.incomplete",
+            "response.failed",
+        ] {
+            let usage = json!({"input_tokens":100,"output_tokens":20,
+                "input_tokens_details":{"cached_tokens":40,"cache_write_tokens":30,
+                    "cache_write_tokens_details":{"ttl_30m_tokens":10,"ttl_12h_tokens":20}},
+                "output_tokens_details":{"reasoning_tokens":12},"future_class":9});
+            let events = Codec::new(false)
+                .with_accounting(true)
+                .event(&Event {
+                    name: kind.into(),
+                    data: json!({"type":kind,"response":{"id":"resp_accounting","usage":usage}})
+                        .to_string(),
+                })
+                .unwrap();
+            assert!(events.iter().any(|event| matches!(event,
+                StreamDelta::Accounting(value) if value.response_id.as_deref() == Some("resp_accounting")
+                    && value.usage.as_ref() == Some(&usage))));
+        }
+    }
+
+    #[test]
+    fn created_response_records_identity_without_inventing_usage() {
+        let events = Codec::new(false)
+            .with_accounting(true)
+            .event(&Event {
+                name: "response.created".into(),
+                data:
+                    json!({"type":"response.created","response":{"id":"resp_early","usage":null}})
+                        .to_string(),
+            })
+            .unwrap();
+        assert!(matches!(events.as_slice(), [StreamDelta::Accounting(value)]
+            if value.usage.is_none() && value.response_id.as_deref() == Some("resp_early")));
     }
 }

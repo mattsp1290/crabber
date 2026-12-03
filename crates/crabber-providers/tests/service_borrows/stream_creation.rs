@@ -37,6 +37,8 @@ impl Streamer for Backend {
 }
 fn request(selection: Selection) -> ModelRequest {
     ModelRequest {
+        purpose: crabber_providers::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: vec![],
         identity: crabber_providers::RequestIdentity {
             session_id: crabber_core::SessionId::new(),

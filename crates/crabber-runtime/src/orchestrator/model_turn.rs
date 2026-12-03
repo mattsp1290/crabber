@@ -68,6 +68,8 @@ impl Orchestrator {
         );
         let model_started = self.monotonic_clock.now();
         let request = ModelRequest {
+            purpose: crabber_providers::RequestPurpose::AgentTurn,
+            client_request_id: None,
             context: snapshot.context.clone(),
             identity: snapshot.identity.clone(),
             selection: snapshot.selection.clone(),
@@ -226,6 +228,7 @@ impl Orchestrator {
                     break;
                 };
                 match delta {
+                    StreamDelta::Accounting(_) => {}
                     StreamDelta::TextDelta(fragment) => {
                         measurement.first_text(&fragment);
                         text.push_str(&fragment);

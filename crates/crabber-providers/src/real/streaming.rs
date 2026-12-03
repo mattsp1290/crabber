@@ -8,9 +8,10 @@ use std::collections::VecDeque;
 impl HttpAdapter {
     pub(super) fn response_stream(&self, response: Response) -> DeltaStream {
         let codec = match self.protocol {
-            Protocol::Responses => Codec::Responses(crate::responses::Codec::new(
-                self.uses_codex_responses_mode(),
-            )),
+            Protocol::Responses => Codec::Responses(
+                crate::responses::Codec::new(self.uses_codex_responses_mode())
+                    .with_accounting(self.uses_openai_accounting()),
+            ),
             Protocol::Messages => Codec::Messages(crate::messages::Codec::default()),
             Protocol::ChatCompletions => Codec::Chat(crate::chat::Codec::default()),
         };
@@ -24,11 +25,22 @@ impl HttpAdapter {
             observed: bool,
             ended: bool,
         }
+        let mut queue = VecDeque::new();
+        if self.uses_openai_accounting() {
+            queue.push_back(StreamDelta::Accounting(crate::ResponseAccounting {
+                request_id: response
+                    .headers()
+                    .get("x-request-id")
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_owned),
+                ..Default::default()
+            }));
+        }
         let state = State {
             bytes: Box::pin(response.bytes_stream()),
             parser: sse::Parser::default(),
             codec,
-            queue: VecDeque::new(),
+            queue,
             protocol_complete: false,
             observed: false,
             ended: false,

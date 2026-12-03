@@ -75,6 +75,8 @@ pub(in crate::real) async fn write_loopback_response(socket: &mut TcpStream, res
 
 pub(in crate::real) fn request(provider: &str) -> ModelRequest {
     ModelRequest {
+        purpose: crate::RequestPurpose::AgentTurn,
+        client_request_id: None,
         context: Vec::new(),
         identity: RequestIdentity {
             session_id: SessionId::from("session-1"),
